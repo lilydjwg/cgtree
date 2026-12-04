@@ -147,6 +147,29 @@ def read_memory_stat(fields, d, node):
   except FileNotFoundError:
     pass
 
+def read_memory_used(d, node):
+  inactive_file = 0
+  try:
+    with open(join(d, 'memory.stat')) as f:
+      for l in f:
+        f, v = l[:-1].split()
+        try:
+          if f.strip() == "inactive_file":
+            inactive_file = int(v)
+        except ValueError:
+          continue
+  except FileNotFoundError:
+    pass
+
+  try:
+    with open(join(d, "memory.current")) as f:
+      current = int(f.read().rstrip())
+  except FileNotFoundError:
+    pass
+  else:
+    used = current - inactive_file
+    node.values = [used]
+
 def read_single_value_file(files, d, node):
   node.values = [0] * len(files)
   for i, file in enumerate(files):
@@ -215,6 +238,8 @@ def main():
                      help='show decompressed and compressed zswap usage')
   group.add_argument('--memory', action='store_true',
                      help='show current and peak memory usage')
+  group.add_argument('--memused', action='store_true',
+                     help='show current memory usage minus inactive_files')
   group.add_argument('--io', type=str, metavar='MAJOR:MINOR',
                      help='show io usage for MAJOR:MINOR device')
   group.add_argument('--pressure', action='store_true',
@@ -230,6 +255,9 @@ def main():
   elif args.memory:
     func = partial(read_single_value_file, ['memory.current', 'memory.swap.current', 'memory.peak'])
     labels = ['cur', 'swap', 'peak']
+  elif args.memused:
+    func = read_memory_used
+    labels = ['memused']
   elif args.io:
     func = partial(read_io_stat, args.io)
     labels = ['written', 'read']
